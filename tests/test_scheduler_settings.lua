@@ -1,0 +1,23 @@
+package.path = "./?.lua;./?/init.lua;" .. package.path
+local Scheduler = require("core.scheduler")
+local Settings = require("core.settings")
+describe("scheduler and settings", function()
+    it("runs scheduled callbacks once and supports cancellation", function()
+        local clock, calls = Scheduler.new(), 0
+        local id = clock:after(2, function() calls = calls + 1 end)
+        assert.is_true(clock:cancel(id))
+        clock:advance(3)
+        assert.are.equal(0, calls)
+        clock:after(1, function() calls = calls + 1 end, 2)
+        clock:advance(1); clock:advance(2)
+        assert.are.equal(2, calls)
+    end)
+    it("validates settings before commit and returns defensive snapshots", function()
+        local store = Settings.new({ max = 4 }, function(key, value) return key ~= "max" or value <= 8, "too large" end)
+        local ok = store:set("max", 9)
+        assert.is_false(ok); assert.are.equal(4, store:get("max"))
+        assert.is_true(store:set("max", 8))
+        local snapshot = store:snapshot(); snapshot.max = 0
+        assert.are.equal(8, store:get("max"))
+    end)
+end)
